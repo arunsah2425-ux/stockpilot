@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Credit / Due - StockPilot</title>
+<meta name="theme-color" content="#0d0721">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="StockPilot">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div class="layout">
+<aside class="sidebar">
+  <div class="brand"><div class="brand-mark">◆</div><div class="logo">Stock<span>Pilot</span></div></div>
+  <div class="tagline">Inventory • Billing • Credit</div>
+  <div class="nav-label">Main Menu</div>
+  <nav>
+    <a href="/dashboard.html">📊 Dashboard</a>
+    <a href="/billing.html">🧾 Billing / POS</a>
+    <a href="/products.html">📦 Products</a>
+    <a href="/customers.html">👥 Customers</a>
+    <a href="/credit.html">📒 Credit / Due</a>
+  </nav>
+  <div class="nav-label">Analytics</div>
+  <nav>
+    <a href="/report.html" class="owner-only">📈 Sales Report</a>
+    <a href="/users.html" class="owner-only">👤 Staff</a>
+  </nav>
+  <div class="nav-label">Settings</div>
+  <div class="user" id="userBox"></div>
+</aside>
+
+<main class="content">
+
+<h1>Credit / Due</h1>
+<p class="subtitle">See how much each customer owes and take payments.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Customer</th><th>Phone</th><th>Total Due</th><th>Action</th></tr></thead>
+<tbody id="creditBody"></tbody></table></div>
+
+<form class="panel" id="paymentForm" style="margin-top:18px">
+  <h2 style="margin-top:0">💵 Take Payment</h2>
+  <div class="grid">
+    <div><label>Customer *</label><select id="payCustomer" required></select></div>
+    <div><label>Amount (₹) *</label><input id="payAmount" type="number" min="0.01" step="0.01" required></div>
+    <div><label>Date</label><input id="payDate" type="date"></div>
+    <div><label>Note</label><input id="payNote" placeholder="Cash / UPI"></div>
+  </div>
+  <div style="margin-top:16px"><button type="submit">Save Payment</button></div>
+  <p class="muted" style="margin-top:8px">Payment clears the oldest due bill first (FIFO).</p>
+</form>
+
+<h2>Payment History</h2>
+<div class="toolbar"><div style="max-width:320px"><label>Customer</label>
+  <select id="historyCustomer"></select></div></div>
+<div class="table-wrap"><table>
+<thead><tr><th>Date</th><th>Bill No</th><th>Amount</th><th>Note</th></tr></thead>
+<tbody id="historyBody"></tbody></table></div>
+
+</main>
+</div>
+<script src="/js/common.js"></script>
+<script>
+
+const $ = id => document.getElementById(id);
+loadHeader().then(init).catch(e => toast(e.message, "error"));
+
+async function init() {
+  $("payDate").value = new Date().toISOString().slice(0, 10);
+  await loadCredit();
+  const customers = await api("/api/customers");
+  $("historyCustomer").innerHTML = customers.map(c =>
+    `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join("");
+  if (customers.length) loadHistory();
+}
+async function loadCredit() {
+  const list = await api("/api/credit");
+  $("creditBody").innerHTML = list.length ? list.map(c => `<tr>
+    <td><div class="cell-main">${avatarHtml(c.name)}<span class="name">${escapeHtml(c.name)}</span></div></td>
+    <td>${escapeHtml(c.phone)}</td>
+    <td><span class="badge due">${money(c.totalDue)}</span></td>
+    <td><button class="small" onclick="chooseCustomer(${c.customerId})">Take Payment</button></td></tr>`).join("")
+    : `<tr><td colspan="4">${emptyHtml("🎉", "No pending credit due. All clear!")}</td></tr>`;
+  $("payCustomer").innerHTML = list.map(c =>
+    `<option value="${c.customerId}">${escapeHtml(c.name)} — due ${money(c.totalDue)}</option>`).join("");
+}
+function chooseCustomer(id) { $("payCustomer").value = id; $("payAmount").focus(); }
+
+$("paymentForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  try {
+    await api("/api/credit/payments", jsonOptions("POST", {
+      customerId: Number($("payCustomer").value),
+      amount: Number($("payAmount").value),
+      paymentDate: $("payDate").value || null,
+      note: $("payNote").value
+    }));
+    toast("Payment saved ✅ Due updated.");
+    $("payAmount").value = ""; $("payNote").value = "";
+    await loadCredit(); loadHistory();
+  } catch (err) { toast(err.message, "error"); }
+});
+
+$("historyCustomer").addEventListener("change", loadHistory);
+async function loadHistory() {
+  const id = $("historyCustomer").value;
+  if (!id) return;
+  const list = await api(`/api/credit/customers/${id}/payments`);
+  $("historyBody").innerHTML = list.length ? list.map(p => `<tr>
+    <td>${p.paymentDate}</td><td>${p.billNumber}</td><td><strong>${money(p.amount)}</strong></td>
+    <td>${escapeHtml(p.note)}</td></tr>`).join("")
+    : `<tr><td colspan="4">${emptyHtml("🧾", "No payments from this customer yet.")}</td></tr>`;
+}
+
+</script>
+</body>
+</html>

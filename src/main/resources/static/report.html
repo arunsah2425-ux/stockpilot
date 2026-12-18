@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sales Report - StockPilot</title>
+<meta name="theme-color" content="#0d0721">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="StockPilot">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div class="layout">
+<aside class="sidebar">
+  <div class="brand"><div class="brand-mark">◆</div><div class="logo">Stock<span>Pilot</span></div></div>
+  <div class="tagline">Inventory • Billing • Credit</div>
+  <div class="nav-label">Main Menu</div>
+  <nav>
+    <a href="/dashboard.html">📊 Dashboard</a>
+    <a href="/billing.html">🧾 Billing / POS</a>
+    <a href="/products.html">📦 Products</a>
+    <a href="/customers.html">👥 Customers</a>
+    <a href="/credit.html">📒 Credit / Due</a>
+  </nav>
+  <div class="nav-label">Analytics</div>
+  <nav>
+    <a href="/report.html" class="owner-only">📈 Sales Report</a>
+    <a href="/users.html" class="owner-only">👤 Staff</a>
+  </nav>
+  <div class="nav-label">Settings</div>
+  <div class="user" id="userBox"></div>
+</aside>
+
+<main class="content">
+
+<h1>Sales Report <span class="muted" style="font-size:16px">(Owner only)</span></h1>
+<p class="subtitle">Sales, payment types and profit for the date range.</p>
+<div class="panel"><div class="row" style="margin-bottom:0">
+  <div><label>From Date</label><input id="fromDate" type="date"></div>
+  <div><label>To Date</label><input id="toDate" type="date"></div>
+  <div style="flex:0"><button type="button" id="reportBtn">Show Report</button></div>
+</div></div>
+
+<div class="cards">
+  <div class="card green"><div class="icon">💰</div><div class="label">Total Sale</div><div class="value" id="totalSales">-</div></div>
+  <div class="card"><div class="icon">💵</div><div class="label">Cash</div><div class="value" id="cashTotal">-</div></div>
+  <div class="card"><div class="icon">📱</div><div class="label">UPI</div><div class="value" id="upiTotal">-</div></div>
+  <div class="card amber"><div class="icon">📒</div><div class="label">Credit Bills</div><div class="value" id="udhaarTotal">-</div></div>
+  <div class="card amber"><div class="icon">➗</div><div class="label">Partial Bills</div><div class="value" id="partialTotal">-</div></div>
+  <div class="card warn"><div class="icon">⏳</div><div class="label">Due in Period</div><div class="value" id="totalDue">-</div></div>
+  <div class="card blue"><div class="icon">📈</div><div class="label">Profit</div><div class="value" id="profit">-</div></div>
+  <div class="card"><div class="icon">🧾</div><div class="label">Bills</div><div class="value" id="billCount">-</div></div>
+</div>
+
+<h2>Bills in Period</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Bill No</th><th>Customer</th><th>Date</th><th>Total</th><th>Due</th><th>Payment</th><th></th></tr></thead>
+<tbody id="billsBody"></tbody></table></div>
+
+</main>
+</div>
+<script src="/js/common.js"></script>
+<script>
+
+const $ = id => document.getElementById(id);
+loadHeader().then(() => {
+  const today = new Date();
+  $("toDate").value = today.toISOString().slice(0, 10);
+  $("fromDate").value = new Date(today.getFullYear(), today.getMonth(), 1).toISOString().slice(0, 10);
+  loadReport();
+}).catch(e => toast(e.message, "error"));
+
+$("reportBtn").addEventListener("click", loadReport);
+async function loadReport() {
+  try {
+    const r = await api(`/api/reports/sales?from=${$("fromDate").value}&to=${$("toDate").value}`);
+    $("totalSales").textContent = money(r.totalSales);
+    $("cashTotal").textContent = money(r.cashTotal);
+    $("upiTotal").textContent = money(r.upiTotal);
+    $("udhaarTotal").textContent = money(r.udhaarTotal);
+    $("partialTotal").textContent = money(r.partialTotal);
+    $("totalDue").textContent = money(r.totalDue);
+    $("profit").textContent = money(r.profit);
+    $("billCount").textContent = r.billCount;
+    $("billsBody").innerHTML = r.bills.length ? r.bills.map(b => `<tr>
+      <td>${b.billNumber}</td><td>${escapeHtml(b.customerName)}</td>
+      <td>${new Date(b.saleDate).toLocaleString("en-IN")}</td><td><strong>${money(b.totalAmount)}</strong></td>
+      <td>${Number(b.dueAmount) > 0 ? `<span class="badge due">${money(b.dueAmount)}</span>` : money(0)}</td>
+      <td><span class="badge pay">${paymentTypeLabel(b.paymentType)}</span></td>
+      <td><a href="/invoice.html?id=${b.id}">View</a></td></tr>`).join("")
+      : `<tr><td colspan="7">${emptyHtml("🧾", "No bills in this date range.")}</td></tr>`;
+  } catch (err) { toast(err.message, "error"); }
+}
+
+</script>
+</body>
+</html>

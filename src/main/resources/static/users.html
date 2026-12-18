@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Staff - StockPilot</title>
+<meta name="theme-color" content="#0d0721">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="StockPilot">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div class="layout">
+<aside class="sidebar">
+  <div class="brand"><div class="brand-mark">◆</div><div class="logo">Stock<span>Pilot</span></div></div>
+  <div class="tagline">Inventory • Billing • Credit</div>
+  <div class="nav-label">Main Menu</div>
+  <nav>
+    <a href="/dashboard.html">📊 Dashboard</a>
+    <a href="/billing.html">🧾 Billing / POS</a>
+    <a href="/products.html">📦 Products</a>
+    <a href="/customers.html">👥 Customers</a>
+    <a href="/credit.html">📒 Credit / Due</a>
+  </nav>
+  <div class="nav-label">Analytics</div>
+  <nav>
+    <a href="/report.html" class="owner-only">📈 Sales Report</a>
+    <a href="/users.html" class="owner-only">👤 Staff</a>
+  </nav>
+  <div class="nav-label">Settings</div>
+  <div class="user" id="userBox"></div>
+</aside>
+
+<main class="content">
+
+<h1>Staff Accounts</h1>
+<p class="subtitle">Only the Owner can create Staff logins. There is no public register page, so outsiders cannot make an account.</p>
+
+<div class="panel" id="ownerOnlyNote" style="display:none">
+  <h2>Owner Only</h2>
+  <p class="muted">Only the Owner can view and create Staff accounts.</p>
+</div>
+
+<div id="staffArea" style="display:none">
+  <form class="panel" id="staffForm">
+    <h2>Add Staff Account</h2>
+    <div class="grid">
+      <div><label>Staff Name *</label><input id="staffName" placeholder="e.g. Ramesh Kumar" required></div>
+      <div><label>Email *</label><input id="staffEmail" type="email" placeholder="ramesh@shop.local" required></div>
+      <div><label>Password *</label><input id="staffPassword" type="password" autocomplete="new-password"
+        placeholder="At least 6 characters" required></div>
+    </div>
+    <div style="margin-top:16px;display:flex;gap:10px">
+      <button type="submit" id="createStaffBtn">➕ Create Staff Account</button>
+    </div>
+    <p class="muted" style="margin-top:12px">The password is saved as a secure BCrypt hash. It is never shown on any page.</p>
+  </form>
+
+  <div class="table-wrap"><table>
+  <thead><tr><th>Name</th><th>Email</th><th>Role</th></tr></thead>
+  <tbody id="usersBody"></tbody></table></div>
+</div>
+
+</main>
+</div>
+<script src="/js/common.js"></script>
+<script>
+
+const $ = id => document.getElementById(id);
+loadHeader().then(me => {
+  if (me.role !== "OWNER") { $("ownerOnlyNote").style.display = "block"; return; }
+  $("staffArea").style.display = "block";
+  loadUsers();
+}).catch(e => toast(e.message, "error"));
+
+async function loadUsers() {
+  $("usersBody").innerHTML = `<tr><td colspan="3">${loadingHtml("Loading accounts...")}</td></tr>`;
+  try {
+    const users = await api("/api/users");
+    $("usersBody").innerHTML = users.length ? users.map(u => `<tr>
+      <td><div class="cell-main">${avatarHtml(u.name, u.photoUrl)}
+        <div><div class="name">${escapeHtml(u.name)}</div></div></div></td>
+      <td>${escapeHtml(u.email)}</td>
+      <td><span class="badge ${u.role === "OWNER" ? "role-owner" : "role-staff"}">${escapeHtml(u.role)}</span></td>
+    </tr>`).join("")
+    : `<tr><td colspan="3">${emptyHtml("👤", "No accounts yet.")}</td></tr>`;
+  } catch (err) { toast(err.message, "error"); }
+}
+
+$("staffForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const btn = $("createStaffBtn");
+  btn.disabled = true; btn.textContent = "Creating...";
+  try {
+    const created = await api("/api/users", jsonOptions("POST", {
+      name: $("staffName").value.trim(),
+      email: $("staffEmail").value.trim(),
+      password: $("staffPassword").value
+    }));
+    toast(`Staff account created for ${created.name} ✅`);
+    $("staffForm").reset();
+    loadUsers();
+  } catch (err) {
+    toast(err.message, "error");
+  } finally {
+    btn.disabled = false; btn.textContent = "➕ Create Staff Account";
+  }
+});
+
+</script>
+</body>
+</html>

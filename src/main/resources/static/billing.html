@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Billing - StockPilot</title>
+<meta name="theme-color" content="#0d0721">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="StockPilot">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div class="layout">
+<aside class="sidebar">
+  <div class="brand"><div class="brand-mark">◆</div><div class="logo">Stock<span>Pilot</span></div></div>
+  <div class="tagline">Inventory • Billing • Credit</div>
+  <div class="nav-label">Main Menu</div>
+  <nav>
+    <a href="/dashboard.html">📊 Dashboard</a>
+    <a href="/billing.html">🧾 Billing / POS</a>
+    <a href="/products.html">📦 Products</a>
+    <a href="/customers.html">👥 Customers</a>
+    <a href="/credit.html">📒 Credit / Due</a>
+  </nav>
+  <div class="nav-label">Analytics</div>
+  <nav>
+    <a href="/report.html" class="owner-only">📈 Sales Report</a>
+    <a href="/users.html" class="owner-only">👤 Staff</a>
+  </nav>
+  <div class="nav-label">Settings</div>
+  <div class="user" id="userBox"></div>
+</aside>
+
+<main class="content">
+
+<h1>Billing / POS</h1>
+<p class="subtitle">Click a product on the right to build the bill on the left. Type in search and press Enter to add the first matching product.</p>
+<div class="pos">
+  <div class="panel cart-panel">
+    <div class="cart-head">
+    <h2 style="margin:0 0 4px">Checkout</h2>
+    <p class="muted" style="margin-bottom:14px">Customer, items and payment for this bill.</p>
+    <div class="row" style="margin-bottom:6px">
+      <div><label>Customer</label>
+        <div class="customer-row">
+          <div><select id="customerSelect">
+            <option value="">Walk-in Customer</option></select></div>
+          <button type="button" class="secondary" id="addCustomerBtn" title="Add a new customer">➕ Add Customer</button>
+        </div>
+      </div>
+    </div></div>
+    <div class="table-wrap" style="box-shadow:none">
+      <table><thead><tr><th>Image</th><th>Items</th><th>Price</th><th>Qty</th><th>Sub Total</th><th></th></tr></thead>
+      <tbody id="cartBody"></tbody></table>
+    </div>
+    <div class="bill-summary">
+      <div class="line"><span>Items</span><span id="itemCount">0</span></div>
+      <div class="line grand"><span>Total</span><span id="cartTotal">₹0</span></div>
+      <label style="margin-top:10px">Payment Type</label>
+      <div class="pay-types" id="payTypes">
+        <button type="button" data-type="CASH" class="selected">💵 Cash</button>
+        <button type="button" data-type="UPI">📱 UPI</button>
+        <button type="button" data-type="UDHAAR">📒 Credit</button>
+        <button type="button" data-type="PARTIAL">➗ Partial</button>
+      </div>
+      <div id="paidBox" style="display:none;margin-bottom:12px">
+        <label>Received Now (₹)</label>
+        <input id="paidAmount" type="number" min="0" step="0.01" placeholder="How much did the customer pay now">
+      </div>
+      <div class="line"><span>Received</span><span id="receivedAmt">₹0</span></div>
+      <div class="line"><span>Due</span><span id="dueAmt">₹0</span></div>
+      <div style="display:grid;grid-template-columns:1fr 1.4fr;gap:10px;margin-top:14px">
+        <button type="button" class="big orange" id="clearCartBtn">Clear</button>
+        <button type="button" class="big red-big" id="saveBillBtn">Make Payment</button>
+      </div>
+    </div>
+  </div>
+
+  <div>
+    <div class="toolbar">
+      <div><label>Search product (name / category / SKU)</label>
+        <input id="productSearch" placeholder="Type here... Enter = add first product" autofocus></div>
+      <div style="max-width:210px"><label>Category</label><select id="categoryFilter">
+        <option value="">All Categories</option></select></div>
+      <div class="spacer"><button type="button" class="orange scan-btn" id="scanQrBtn">📷 Scan QR</button></div>
+    </div>
+    <div class="cat-tiles" id="catTiles"></div>
+    <div id="productGrid" class="product-grid"></div>
+  </div>
+</div>
+
+</main>
+</div>
+
+<!-- Quick add customer: name is enough, phone is optional -->
+<div class="modal-overlay" id="addCustomerModal">
+  <form class="modal-card" id="addCustomerForm">
+    <h2>Add Customer</h2>
+    <p class="muted">Save the customer name on this bill, so you know who bought the items.</p>
+    <div style="margin-top:14px"><label>Customer Name *</label>
+      <input id="newCustomerName" placeholder="e.g. Ramesh Kumar" required></div>
+    <div style="margin-top:12px"><label>Phone (optional)</label>
+      <input id="newCustomerPhone" placeholder="e.g. 9876543210"></div>
+    <div class="modal-actions">
+      <button type="button" class="secondary" onclick="closeModal('addCustomerModal')">Cancel</button>
+      <button type="submit" id="saveCustomerBtn">Save Customer</button>
+    </div>
+  </form>
+</div>
+
+<!-- QR scanner: camera reads the product SKU label -->
+<div class="modal-overlay" id="scanQrModal">
+  <div class="modal-card">
+    <h2>Scan Product QR</h2>
+    <p class="muted">Point the camera at the product QR label. The product is added to the bill automatically.</p>
+    <div id="qrReader" style="margin-top:14px"></div>
+    <p class="muted" id="scanStatus" style="margin-top:12px">Starting camera...</p>
+    <div class="modal-actions">
+      <button type="button" class="secondary" id="closeScanBtn">Close</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/html5-qrcode"></script>
+<script src="/js/common.js"></script>
+<script>
+
+const $ = id => document.getElementById(id);
+let allProducts = [], cart = [], paymentType = "CASH"; // cart: {product, quantity}
+
+loadHeader().then(init).catch(e => toast(e.message, "error"));
+async function loadCustomers(selectedId) {
+  const customers = await api("/api/customers");
+  $("customerSelect").innerHTML = `<option value="">Walk-in Customer</option>` +
+    customers.map(c => `<option value="${c.id}">${escapeHtml(c.name)}${c.phone ? " (" + escapeHtml(c.phone) + ")" : ""}</option>`).join("");
+  if (selectedId) $("customerSelect").value = String(selectedId);
+}
+async function init() {
+  await loadCustomers();
+  $("productGrid").innerHTML = loadingHtml("Loading products...");
+  allProducts = await api("/api/products");
+  const categories = [...new Set(allProducts.map(p => p.category).filter(Boolean))];
+  $("categoryFilter").innerHTML = `<option value="">All Categories</option>` +
+    categories.map(c => `<option>${escapeHtml(c)}</option>`).join("");
+  renderCatTiles(categories);
+  renderProducts();
+  renderCart();
+}
+
+const TILE_COLORS = ["#38bdf8", "#22c55e", "#eab308", "#f43f5e", "#a78bfa", "#f97316", "#14b8a6", "#ec4899"];
+function renderCatTiles(categories) {
+  const tiles = [{ name: "", label: "All Products", count: allProducts.length },
+    ...categories.map(c => ({ name: c, label: c, count: allProducts.filter(p => p.category === c).length }))];
+  $("catTiles").innerHTML = tiles.map((t, i) =>
+    `<button type="button" class="cat-tile ${i === 0 ? "selected" : ""}" data-cat="${escapeHtml(t.name)}"
+       style="background:${TILE_COLORS[i % TILE_COLORS.length]}">${escapeHtml(t.label)}
+       <span class="count">${t.count} items</span></button>`).join("");
+  document.querySelectorAll(".cat-tile").forEach(tile => tile.addEventListener("click", () => {
+    $("categoryFilter").value = tile.dataset.cat;
+    document.querySelectorAll(".cat-tile").forEach(t => t.classList.toggle("selected", t === tile));
+    renderProducts();
+  }));
+}
+function visibleProducts() {
+  const q = $("productSearch").value.trim().toLowerCase();
+  const cat = $("categoryFilter").value;
+  return allProducts.filter(p =>
+    (!cat || p.category === cat) &&
+    (!q || p.name.toLowerCase().includes(q) ||
+           (p.category || "").toLowerCase().includes(q) ||
+           (p.sku || "").toLowerCase().includes(q)));
+}
+
+function renderProducts() {
+  const list = visibleProducts();
+  $("productGrid").innerHTML = list.length ? list.map(p => {
+    const out = p.stockQuantity === 0;
+    return `<div class="product-card ${out ? "out-of-stock" : ""}"
+        ${out ? "" : `onclick="addToCart(${p.id})"`} title="${out ? "Out of stock" : "Click to add"}">
+      ${out ? `<div class="out-ribbon">Out of Stock</div>` : ""}
+      ${productPhotoHtml(p)}
+      <span class="badge cat">${escapeHtml(p.category || "General")}</span>
+      <div class="pname">${escapeHtml(p.name)}</div>
+      <div class="pprice">${money(p.sellingPrice)}</div>
+      <div class="pstock">${out ? `<span class="badge out">Out of Stock</span>`
+        : p.lowStock ? `<span class="badge low">Only ${p.stockQuantity} left</span>`
+        : `Stock: ${p.stockQuantity}`}</div>
+      <div class="sku">${escapeHtml(p.sku || "")}</div>
+    </div>`;
+  }).join("") : emptyHtml("🔍", "No product found. Try a different search.");
+}
+$("productSearch").addEventListener("input", renderProducts);
+$("categoryFilter").addEventListener("change", renderProducts);
+$("productSearch").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") {
+    e.preventDefault();
+    const first = visibleProducts().find(p => p.stockQuantity > 0);
+    if (first) addToCart(first.id);
+  }
+});
+
+function addToCart(productId) {
+  const p = allProducts.find(x => x.id === productId);
+  const line = cart.find(l => l.product.id === productId);
+  const newQty = (line ? line.quantity : 0) + 1;
+  if (newQty > p.stockQuantity) {
+    toast(`Only ${p.stockQuantity} left in stock for ${p.name}`, "error");
+    return;
+  }
+  if (line) line.quantity = newQty; else cart.push({ product: p, quantity: 1 });
+  renderCart();
+}
+function changeQty(i, delta) {
+  const line = cart[i];
+  const newQty = line.quantity + delta;
+  if (newQty < 1) { cart.splice(i, 1); }
+  else if (newQty > line.product.stockQuantity) {
+    toast(`Only ${line.product.stockQuantity} left in stock for ${line.product.name}`, "error");
+    return;
+  } else line.quantity = newQty;
+  renderCart();
+}
+function removeLine(i) { cart.splice(i, 1); renderCart(); }
+
+function cartTotal() { return cart.reduce((s, l) => s + l.product.sellingPrice * l.quantity, 0); }
+function renderCart() {
+  $("cartBody").innerHTML = cart.length ? cart.map((l, i) => `<tr>
+    <td>${productPhotoHtml(l.product, "mini")}</td>
+    <td><strong>${escapeHtml(l.product.name)}</strong><div class="sub2 sku">${escapeHtml(l.product.sku || "")}</div></td>
+    <td>${money(l.product.sellingPrice)}</td>
+    <td><span class="qty-ctrl">
+      <button type="button" onclick="changeQty(${i},-1)">−</button>
+      <span class="qty">${l.quantity}</span>
+      <button type="button" onclick="changeQty(${i},1)">+</button></span></td>
+    <td><strong>${money(l.product.sellingPrice * l.quantity)}</strong></td>
+    <td><button type="button" class="remove-btn" title="Remove" onclick="removeLine(${i})">✕</button></td>
+  </tr>`).join("")
+  : `<tr><td colspan="6">${emptyHtml("🛒", "Bill is empty. Click a product on the right.")}</td></tr>`;
+  $("itemCount").textContent = cart.reduce((s, l) => s + l.quantity, 0);
+  $("cartTotal").textContent = money(cartTotal());
+  updateSummary();
+}
+
+document.querySelectorAll("#payTypes button").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("#payTypes button").forEach(b => b.classList.remove("selected"));
+    btn.classList.add("selected");
+    paymentType = btn.dataset.type;
+    $("paidBox").style.display = paymentType === "PARTIAL" ? "block" : "none";
+    updateSummary();
+  });
+});
+$("paidAmount").addEventListener("input", updateSummary);
+
+function updateSummary() {
+  const total = cartTotal();
+  let received = total;
+  if (paymentType === "UDHAAR") received = 0;
+  if (paymentType === "PARTIAL") received = Math.min(Number($("paidAmount").value || 0), total);
+  $("receivedAmt").textContent = money(received);
+  $("dueAmt").textContent = money(total - received);
+}
+
+$("clearCartBtn").addEventListener("click", () => { cart = []; renderCart(); toast("Bill cleared"); });
+
+$("saveBillBtn").addEventListener("click", async () => {
+  if (!cart.length) return toast("Add a product to the bill first", "error");
+  const customerId = $("customerSelect").value;
+  if ((paymentType === "UDHAAR" || paymentType === "PARTIAL") && !customerId)
+    return toast("Select a customer for Credit/Partial payment", "error");
+  const btn = $("saveBillBtn");
+  btn.disabled = true; btn.textContent = "Saving...";
+  try {
+    const bill = await api("/api/bills", jsonOptions("POST", {
+      customerId: customerId ? Number(customerId) : null,
+      items: cart.map(l => ({ productId: l.product.id, quantity: l.quantity })),
+      paymentType,
+      paidAmount: paymentType === "PARTIAL" ? Number($("paidAmount").value) : null
+    }));
+    toast(`Bill ${bill.billNumber} saved! Total ${money(bill.totalAmount)}`);
+    setTimeout(() => window.location.href = "/invoice.html?id=" + bill.id, 600);
+  } catch (err) {
+    toast(err.message, "error");
+    btn.disabled = false; btn.textContent = "Make Payment";
+  }
+});
+
+// ---------- Quick add customer ----------
+$("addCustomerBtn").addEventListener("click", () => {
+  openModal("addCustomerModal");
+  $("newCustomerName").focus();
+});
+$("addCustomerForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const btn = $("saveCustomerBtn");
+  btn.disabled = true; btn.textContent = "Saving...";
+  try {
+    const created = await api("/api/customers", jsonOptions("POST", {
+      name: $("newCustomerName").value.trim(),
+      phone: $("newCustomerPhone").value.trim() || null,
+      address: null
+    }));
+    await loadCustomers(created.id); // refresh dropdown + auto-select the new customer
+    closeModal("addCustomerModal");
+    $("addCustomerForm").reset();
+    toast(`Customer ${created.name} added and selected ✅`);
+  } catch (err) {
+    toast(err.message, "error");
+  } finally {
+    btn.disabled = false; btn.textContent = "Save Customer";
+  }
+});
+
+// ---------- QR scanner (camera reads the SKU label) ----------
+let qrScanner = null, lastScanText = "", lastScanAt = 0;
+$("scanQrBtn").addEventListener("click", openScanner);
+$("closeScanBtn").addEventListener("click", closeScanner);
+function onModalClosed(id) { if (id === "scanQrModal") stopScanner(); }
+
+async function openScanner() {
+  openModal("scanQrModal");
+  const status = $("scanStatus");
+  if (typeof Html5Qrcode === "undefined") {
+    status.textContent = "QR scanner could not load. Check the internet connection, or type the SKU in search and press Enter.";
+    return;
+  }
+  status.textContent = "Starting camera...";
+  try {
+    qrScanner = new Html5Qrcode("qrReader");
+    await qrScanner.start({ facingMode: "environment" },
+      { fps: 10, qrbox: { width: 240, height: 240 } },
+      onQrScanned, () => { /* no code in frame yet, keep scanning */ });
+    status.textContent = "Camera is on. Show the product QR label.";
+  } catch (err) {
+    status.textContent = "Camera could not be opened. Please allow camera permission, or type the SKU in search and press Enter.";
+  }
+}
+async function stopScanner() {
+  if (!qrScanner) return;
+  const scanner = qrScanner; qrScanner = null;
+  try { await scanner.stop(); } catch (e) { /* already stopped */ }
+  try { scanner.clear(); } catch (e) { /* nothing to clear */ }
+}
+async function closeScanner() {
+  await stopScanner();
+  closeModal("scanQrModal");
+}
+function onQrScanned(decodedText) {
+  const text = String(decodedText || "").trim();
+  const now = Date.now();
+  if (!text || (text === lastScanText && now - lastScanAt < 2500)) return; // ignore repeat reads
+  lastScanText = text; lastScanAt = now;
+  const lower = text.toLowerCase();
+  const product = allProducts.find(p => (p.sku || "").toLowerCase() === lower)
+    || allProducts.find(p => String(p.id) === text)
+    || allProducts.find(p => p.name.toLowerCase() === lower)
+    || allProducts.find(p => p.name.toLowerCase().includes(lower));
+  if (!product) {
+    $("scanStatus").textContent = `No product found for QR code "${text}". Try another label.`;
+    toast(`No product found for QR code: ${text}`, "error");
+    return; // keep scanning
+  }
+  if (product.stockQuantity === 0) {
+    $("scanStatus").textContent = `${product.name} is out of stock.`;
+    toast(`${product.name} is out of stock`, "error");
+    return;
+  }
+  closeScanner();
+  addToCart(product.id);
+  toast(`Added ${product.name} to the bill ✅`);
+}
+
+</script>
+</body>
+</html>

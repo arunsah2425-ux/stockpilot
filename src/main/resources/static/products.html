@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Products - StockPilot</title>
+<meta name="theme-color" content="#0d0721">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="StockPilot">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div class="layout">
+<aside class="sidebar">
+  <div class="brand"><div class="brand-mark">◆</div><div class="logo">Stock<span>Pilot</span></div></div>
+  <div class="tagline">Inventory • Billing • Credit</div>
+  <div class="nav-label">Main Menu</div>
+  <nav>
+    <a href="/dashboard.html">📊 Dashboard</a>
+    <a href="/billing.html">🧾 Billing / POS</a>
+    <a href="/products.html">📦 Products</a>
+    <a href="/customers.html">👥 Customers</a>
+    <a href="/credit.html">📒 Credit / Due</a>
+  </nav>
+  <div class="nav-label">Analytics</div>
+  <nav>
+    <a href="/report.html" class="owner-only">📈 Sales Report</a>
+    <a href="/users.html" class="owner-only">👤 Staff</a>
+  </nav>
+  <div class="nav-label">Settings</div>
+  <div class="user" id="userBox"></div>
+</aside>
+
+<main class="content">
+
+<div class="page-head"><div>
+<h1>Products</h1>
+<p class="subtitle">Manage your entire product collection</p></div>
+<button type="button" class="white-pill" id="showFormBtn">＋ Add Product</button></div>
+<div class="cards prod-stats" style="margin-bottom:18px">
+  <div class="card"><div class="stat-icon blue-i">🧊</div><div class="value" id="statTotal">-</div><div class="label">Products</div></div>
+  <div class="card"><div class="stat-icon green-i">✔️</div><div class="value" id="statInStock">-</div><div class="label">In Stock</div></div>
+  <div class="card"><div class="stat-icon orange-i">⚠️</div><div class="value" id="statLow">-</div><div class="label">Low Stock</div></div>
+</div>
+
+<div class="prod-search"><input id="search" placeholder="Search product name or SKU..."></div>
+<div class="prod-filter-row">
+  <select id="categoryFilter"><option value="">All Products</option></select>
+  <select id="statusFilter" style="max-width:170px">
+    <option value="">All Status</option><option value="in">In Stock</option>
+    <option value="low">Low Stock</option><option value="out">Out of Stock</option></select>
+  <div class="view-toggle">
+    <button type="button" id="gridViewBtn" class="selected">Grid</button>
+    <button type="button" id="listViewBtn">List</button>
+  </div>
+</div>
+
+<form class="panel" id="productForm" style="display:none">
+  <h2 id="formTitle" style="margin-top:0">Add Product</h2>
+  <input type="hidden" id="productId">
+  <div class="grid">
+    <div><label>Product Name *</label><input id="name" required></div>
+    <div><label>SKU / Code (blank = auto)</label><input id="sku" placeholder="GR-007"></div>
+    <div><label>Category</label><input id="category" placeholder="Grocery"></div>
+    <div class="owner-only"><label>Cost Price (₹)</label><input id="costPrice" type="number" step="0.01" min="0" value="0"></div>
+    <div><label>Selling Price (₹) *</label><input id="sellingPrice" type="number" step="0.01" min="0.01" required></div>
+    <div><label>Stock Quantity</label><input id="stockQuantity" type="number" min="0" value="0"></div>
+    <div><label>Low-Stock Alert Limit</label><input id="lowStockLimit" type="number" min="0" value="5"></div>
+    <div style="grid-column:1/-1"><label>Upload Photo (optional — choose a photo from your computer)</label>
+      <input id="photoFile" type="file" accept="image/*">
+      <div class="muted" style="margin-top:4px">Your uploaded photo is shown first. No upload = Photo URL below, or an auto photo from the product name.</div></div>
+    <div style="grid-column:1/-1"><label>Photo URL (optional — blank = auto photo from product name)</label>
+      <input id="imageUrl" placeholder="https://example.com/product-photo.jpg">
+      <div class="photo-preview" id="photoPreview"></div></div>
+  </div>
+  <div style="margin-top:16px;display:flex;gap:10px">
+    <button type="submit" id="saveBtn">Add Product</button>
+    <button type="button" class="secondary" id="cancelBtn">Cancel</button>
+  </div>
+</form>
+
+<div class="collection-head"><h2>Product Collection</h2><span class="muted" id="shownCount"></span></div>
+<div class="premium-grid" id="productsGrid"></div>
+<div class="table-wrap" id="productsTableWrap" style="display:none"><table>
+<thead><tr><th>Product</th><th>SKU</th><th>Category</th><th class="owner-only">Cost</th>
+<th>Price</th><th>Stock</th><th>Status</th><th>Action</th></tr></thead>
+<tbody id="productsBody"></tbody></table></div>
+
+</main>
+</div>
+
+<!-- QR label: print it, stick it on the product, scan it at billing -->
+<div class="modal-overlay" id="qrModal">
+  <div class="modal-card qr-label">
+    <h2 id="qrProductName">Product</h2>
+    <p class="muted">Print this label and stick it on the product. Scan it on the Billing page to add the product to the bill.</p>
+    <img id="qrImage" alt="Product QR code" style="margin-top:14px">
+    <div class="sku" id="qrSku" style="margin-top:8px"></div>
+    <div class="modal-actions">
+      <button type="button" class="secondary" onclick="closeModal('qrModal')">Close</button>
+      <button type="button" id="printQrBtn">🖨️ Print Label</button>
+    </div>
+  </div>
+</div>
+
+<script src="/js/common.js"></script>
+<script>
+
+let me, allProducts = [], viewMode = "grid";
+const $ = id => document.getElementById(id);
+loadHeader().then(u => { me = u; const q = new URLSearchParams(location.search).get("q"); if (q) $("search").value = q; loadProducts(); }).catch(e => toast(e.message, "error"));
+
+async function loadProducts() {
+  $("productsBody").innerHTML = `<tr><td colspan="9">${loadingHtml("Loading products...")}</td></tr>`;
+  allProducts = await api("/api/products");
+  const categories = [...new Set(allProducts.map(p => p.category).filter(Boolean))];
+  const current = $("categoryFilter").value;
+  $("categoryFilter").innerHTML = `<option value="">All Products</option>` +
+    categories.map(c => `<option ${c === current ? "selected" : ""}>${escapeHtml(c)}</option>`).join("");
+  $("statTotal").textContent = allProducts.length;
+  $("statLow").textContent = allProducts.filter(p => p.lowStock && p.stockQuantity > 0).length;
+  $("statInStock").textContent = allProducts.filter(p => !p.lowStock && p.stockQuantity > 0).length;
+  renderProducts();
+}
+
+function renderProducts() {
+  const q = $("search").value.trim().toLowerCase();
+  const cat = $("categoryFilter").value, status = $("statusFilter").value;
+  const list = allProducts.filter(p =>
+    (!cat || p.category === cat) &&
+    (!status || (status === "out" ? p.stockQuantity === 0
+               : status === "low" ? (p.lowStock && p.stockQuantity > 0)
+               : !p.lowStock)) &&
+    (!q || p.name.toLowerCase().includes(q) || (p.category || "").toLowerCase().includes(q)
+        || (p.sku || "").toLowerCase().includes(q)));
+  $("shownCount").textContent = list.length + (list.length === 1 ? " product shown" : " products shown");
+  const actions = p => `<button class="small secondary" onclick="showQr(${p.id})" title="Show QR label for this product">QR</button>
+    <button class="small secondary" onclick='editProduct(${JSON.stringify(p)})'>Edit</button>
+    ${me.role === "OWNER" ? `<button class="small danger" onclick="deleteProduct(${p.id})">Delete</button>` : ""}`;
+  const units = p => p.stockQuantity === 0 ? `<span class="units out">Out of stock</span>`
+    : p.lowStock ? `<span class="units low">Only ${p.stockQuantity} units left</span>`
+    : `<span class="units">${p.stockQuantity} units available</span>`;
+  $("productsGrid").innerHTML = list.length ? list.map(p => `<div class="premium-card">
+      <div class="premium-photo">${productPhotoHtml(p)}</div>
+      <div class="premium-body">${stockBadge(p)}
+        <div class="premium-name">${escapeHtml(p.name)}</div>
+        <div class="premium-meta">${escapeHtml(p.sku || "-")} · ${escapeHtml(p.category || "General")}</div>
+        <div class="premium-price">${money(p.sellingPrice)}</div>
+        ${units(p)}
+        <div class="premium-actions">${actions(p)}</div>
+      </div></div>`).join("")
+    : emptyHtml("📦", "No product found. Change the filter or add a new product.");
+  $("productsBody").innerHTML = list.length ? list.map(p => `<tr>
+    <td><div class="cell-main">${productPhotoHtml(p, "thumb")}
+      <div><div class="name">${escapeHtml(p.name)}</div><div class="sub2">${escapeHtml(p.category || "General")}</div></div></div></td>
+    <td class="sku">${escapeHtml(p.sku || "-")}</td>
+    <td><span class="badge cat">${escapeHtml(p.category || "General")}</span></td>
+    <td class="owner-only">${p.costPrice == null ? "-" : money(p.costPrice)}</td>
+    <td><strong>${money(p.sellingPrice)}</strong></td>
+    <td><span class="${p.stockQuantity === 0 ? "stock-out" : p.lowStock ? "stock-low" : "stock-ok"}">${p.stockQuantity}</span>
+      <span class="muted">(alert ≤ ${p.lowStockLimit})</span></td>
+    <td>${stockBadge(p)}</td>
+    <td>${actions(p)}</td>
+  </tr>`).join("")
+  : `<tr><td colspan="9">${emptyHtml("📦", "No product found. Change the filter or add a new product.")}</td></tr>`;
+  if (me.role !== "OWNER") document.querySelectorAll(".owner-only").forEach(el => el.style.display = "none");
+}
+function setView(mode) {
+  viewMode = mode;
+  $("productsGrid").style.display = mode === "grid" ? "" : "none";
+  $("productsTableWrap").style.display = mode === "list" ? "" : "none";
+  $("gridViewBtn").classList.toggle("selected", mode === "grid");
+  $("listViewBtn").classList.toggle("selected", mode === "list");
+}
+$("gridViewBtn").addEventListener("click", () => setView("grid"));
+$("listViewBtn").addEventListener("click", () => setView("list"));
+["search", "categoryFilter", "statusFilter"].forEach(id =>
+  $(id).addEventListener("input", renderProducts));
+
+$("showFormBtn").addEventListener("click", () => {
+  resetForm();
+  $("productForm").style.display = "block";
+  $("name").focus();
+});
+function editProduct(p) {
+  $("productForm").style.display = "block";
+  $("productId").value = p.id; $("name").value = p.name; $("sku").value = p.sku || "";
+  $("category").value = p.category || ""; $("costPrice").value = p.costPrice || 0;
+  $("sellingPrice").value = p.sellingPrice; $("stockQuantity").value = p.stockQuantity;
+  $("lowStockLimit").value = p.lowStockLimit; $("imageUrl").value = p.imageUrl || "";
+  $("photoFile").value = "";
+  if (chosenPhotoUrl) { URL.revokeObjectURL(chosenPhotoUrl); chosenPhotoUrl = ""; }
+  updatePhotoPreview();
+  $("formTitle").textContent = "Edit Product"; $("saveBtn").textContent = "Save Changes";
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+let previewTimer;
+let chosenPhotoUrl = "";
+function updatePhotoPreview() {
+  clearTimeout(previewTimer);
+  if (chosenPhotoUrl) {
+    $("photoPreview").innerHTML = productPhotoHtml(
+      { id: $("productId").value, name: $("name").value.trim() || "Product",
+        category: $("category").value, imageUrl: chosenPhotoUrl });
+    return;
+  }
+  const url = $("imageUrl").value.trim();
+  const name = $("name").value.trim();
+  if (!url && !name) { $("photoPreview").innerHTML = ""; return; }
+  // Small delay so typing does not fire a photo request on every key.
+  previewTimer = setTimeout(() => {
+    $("photoPreview").innerHTML = productPhotoHtml(
+      { id: $("productId").value, name: name || "Product",
+        category: $("category").value, imageUrl: url || null });
+  }, 700);
+}
+$("photoFile").addEventListener("change", () => {
+  const file = $("photoFile").files[0];
+  if (chosenPhotoUrl) URL.revokeObjectURL(chosenPhotoUrl);
+  chosenPhotoUrl = "";
+  if (file) {
+    if (!file.type.startsWith("image/")) {
+      toast("Only photo files are allowed (JPG, PNG, GIF, WEBP or BMP)", "error");
+      $("photoFile").value = "";
+    } else if (file.size > 5 * 1024 * 1024) {
+      toast("Photo is too big. Please choose a photo under 5 MB", "error");
+      $("photoFile").value = "";
+    } else {
+      chosenPhotoUrl = URL.createObjectURL(file);
+    }
+  }
+  updatePhotoPreview();
+});
+$("imageUrl").addEventListener("input", updatePhotoPreview);
+$("name").addEventListener("input", updatePhotoPreview);
+$("category").addEventListener("input", updatePhotoPreview);
+function resetForm() {
+  $("productForm").reset(); $("productId").value = "";
+  if (chosenPhotoUrl) { URL.revokeObjectURL(chosenPhotoUrl); chosenPhotoUrl = ""; }
+  updatePhotoPreview();
+  $("formTitle").textContent = "Add Product"; $("saveBtn").textContent = "Add Product";
+}
+$("cancelBtn").addEventListener("click", () => { $("productForm").style.display = "none"; resetForm(); });
+
+$("productForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const body = { sku: $("sku").value || null, name: $("name").value, category: $("category").value,
+    costPrice: Number($("costPrice").value || 0), sellingPrice: Number($("sellingPrice").value),
+    stockQuantity: Number($("stockQuantity").value), lowStockLimit: Number($("lowStockLimit").value),
+    imageUrl: $("imageUrl").value.trim() || null };
+  const id = $("productId").value;
+  const photoFile = $("photoFile").files[0];
+  $("saveBtn").disabled = true;
+  try {
+    const saved = await api(id ? "/api/products/" + id : "/api/products",
+      jsonOptions(id ? "PUT" : "POST", body));
+    if (photoFile) {
+      const formData = new FormData();
+      formData.append("photo", photoFile);
+      await api("/api/products/" + saved.id + "/photo", { method: "POST", body: formData });
+    }
+    toast(id ? "Product updated ✅" : "Product added ✅");
+    $("productForm").style.display = "none"; resetForm(); loadProducts();
+  } catch (err) { toast(err.message, "error"); loadProducts(); }
+  finally { $("saveBtn").disabled = false; }
+});
+
+async function deleteProduct(id) {
+  if (!confirm("Delete this product?")) return;
+  try { await api("/api/products/" + id, { method: "DELETE" });
+    toast("Product deleted"); loadProducts();
+  } catch (err) { toast(err.message, "error"); }
+}
+
+// ---------- QR label ----------
+let qrProduct = null;
+function qrCodeUrl(p) {
+  const data = p.sku || String(p.id);
+  return "https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=" + encodeURIComponent(data);
+}
+function showQr(id) {
+  qrProduct = allProducts.find(p => p.id === id);
+  if (!qrProduct) return;
+  $("qrProductName").textContent = qrProduct.name;
+  $("qrSku").textContent = "SKU: " + (qrProduct.sku || qrProduct.id);
+  $("qrImage").src = qrCodeUrl(qrProduct);
+  openModal("qrModal");
+}
+$("printQrBtn").addEventListener("click", () => {
+  if (!qrProduct) return;
+  const w = window.open("", "_blank", "width=420,height=520");
+  if (!w) return toast("Please allow pop-ups to print the QR label", "error");
+  w.document.write(`<!DOCTYPE html><html><head><title>QR Label</title>
+    <style>body{font-family:Arial,sans-serif;text-align:center;padding:24px}
+    img{width:220px;height:220px}h2{margin:12px 0 4px}.sku{color:#555;font-family:Consolas,monospace}</style>
+    </head><body><img src="${qrCodeUrl(qrProduct)}" onload="window.print()">
+    <h2>${escapeHtml(qrProduct.name)}</h2>
+    <div class="sku">SKU: ${escapeHtml(qrProduct.sku || String(qrProduct.id))}</div>
+    <div>${money(qrProduct.sellingPrice)}</div></body></html>`);
+  w.document.close();
+});
+
+</script>
+</body>
+</html>

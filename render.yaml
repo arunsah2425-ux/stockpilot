@@ -1,0 +1,15 @@
+# Render Blueprint: deploy StockPilot as a public website + installable app.
+# Database values are set in the Render dashboard (Environment tab),
+# never written in this file.
+services:
+  - type: web
+    name: stockpilot
+    runtime: docker
+    plan: free
+    envVars:
+      - key: DATABASE_URL
+        sync: false   # JDBC URL, e.g. jdbc:mysql://HOST:PORT/stockpilot?useSSL=true&serverTimezone=Asia/Kolkata
+      - key: DATABASE_USERNAME
+        sync: false
+      - key: DATABASE_PASSWORD
+        sync: false

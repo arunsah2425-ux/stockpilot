@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Invoice - StockPilot</title>
+<meta name="theme-color" content="#0d0721">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="StockPilot">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div class="layout">
+<aside class="sidebar">
+  <div class="brand"><div class="brand-mark">◆</div><div class="logo">Stock<span>Pilot</span></div></div>
+  <div class="tagline">Inventory • Billing • Credit</div>
+  <div class="nav-label">Main Menu</div>
+  <nav>
+    <a href="/dashboard.html">📊 Dashboard</a>
+    <a href="/billing.html">🧾 Billing / POS</a>
+    <a href="/products.html">📦 Products</a>
+    <a href="/customers.html">👥 Customers</a>
+    <a href="/credit.html">📒 Credit / Due</a>
+  </nav>
+  <div class="nav-label">Analytics</div>
+  <nav>
+    <a href="/report.html" class="owner-only">📈 Sales Report</a>
+    <a href="/users.html" class="owner-only">👤 Staff</a>
+  </nav>
+  <div class="nav-label">Settings</div>
+  <div class="user" id="userBox"></div>
+</aside>
+
+<main class="content">
+
+<h1 class="no-print">Invoice</h1>
+<p class="subtitle no-print">Bill copy — print it or save as PDF.</p>
+<div class="panel" id="invoiceBox" style="max-width:760px">
+  <h1 style="text-align:center">Stock<span style="color:var(--purple)">Pilot</span></h1>
+  <p class="muted" style="text-align:center;margin-bottom:20px">Tax Invoice</p>
+  <div class="row">
+    <div><strong>Bill No:</strong> <span id="billNumber">-</span></div>
+    <div><strong>Customer:</strong> <span id="customerName">-</span></div>
+    <div><strong>Date:</strong> <span id="billDate">-</span></div>
+  </div>
+  <div class="table-wrap" style="box-shadow:none"><table>
+  <thead><tr><th>Product</th><th>Price</th><th>Qty</th><th class="right">Amount</th></tr></thead>
+  <tbody id="itemsBody"></tbody></table></div>
+  <div class="bill-summary">
+    <div class="line grand"><span>Total</span><span id="total">-</span></div>
+    <div class="line"><span>Paid</span><span id="paid">-</span></div>
+    <div class="line"><span>Due</span><span id="due">-</span></div>
+    <div class="line"><span>Payment Type</span><span id="paymentType">-</span></div>
+  </div>
+  <p class="muted" style="text-align:center;margin-top:16px">Thank you! Please visit again.</p>
+</div>
+<div class="no-print" style="display:flex;gap:10px;flex-wrap:wrap">
+  <button onclick="window.print()">🖨️ Print / Save PDF</button>
+  <a class="btn" href="/billing.html">🧾 New Bill</a>
+  <a class="btn secondary" href="/dashboard.html">Dashboard</a>
+</div>
+
+</main>
+</div>
+<script src="/js/common.js"></script>
+<script>
+
+loadHeader().then(loadInvoice).catch(e => toast(e.message, "error"));
+async function loadInvoice() {
+  const id = new URLSearchParams(location.search).get("id");
+  const b = await api("/api/bills/" + id);
+  document.getElementById("billNumber").textContent = b.billNumber;
+  document.getElementById("customerName").textContent = b.customerName;
+  document.getElementById("billDate").textContent = new Date(b.saleDate).toLocaleString("en-IN");
+  document.getElementById("itemsBody").innerHTML = b.items.map(i => `<tr>
+    <td><div class="cell-main">${productPhotoHtml({ name: i.productName }, "mini")}
+      <span class="name">${escapeHtml(i.productName)}</span></div></td><td>${money(i.unitPrice)}</td>
+    <td>${i.quantity}</td><td class="right"><strong>${money(i.lineTotal)}</strong></td></tr>`).join("");
+  document.getElementById("total").textContent = money(b.totalAmount);
+  document.getElementById("paid").textContent = money(b.paidAmount);
+  document.getElementById("due").textContent = money(b.dueAmount);
+  document.getElementById("paymentType").textContent = paymentTypeLabel(b.paymentType);
+}
+
+</script>
+</body>
+</html>

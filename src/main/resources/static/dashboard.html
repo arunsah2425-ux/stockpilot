@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard - StockPilot</title>
+<meta name="theme-color" content="#0d0721">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="StockPilot">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body class="dark">
+<div class="layout">
+<aside class="sidebar">
+  <div class="brand"><div class="brand-mark">◆</div><div class="logo">Stock<span>Pilot</span></div></div>
+  <div class="tagline">Inventory • Billing • Credit</div>
+  <div class="nav-label">Main Menu</div>
+  <nav>
+    <a href="/dashboard.html">📊 Dashboard</a>
+    <a href="/billing.html">🧾 Billing / POS</a>
+    <a href="/products.html">📦 Products</a>
+    <a href="/customers.html">👥 Customers</a>
+    <a href="/credit.html">📒 Credit / Due</a>
+  </nav>
+  <div class="nav-label">Analytics</div>
+  <nav>
+    <a href="/report.html" class="owner-only">📈 Sales Report</a>
+    <a href="/users.html" class="owner-only">👤 Staff</a>
+  </nav>
+  <div class="nav-label">Settings</div>
+  <div class="user" id="userBox"></div>
+</aside>
+
+<main class="content">
+
+<div class="page-head"><div>
+<h1 id="greeting">Dashboard</h1>
+<p class="subtitle">Here's what's happening with your inventory today.</p></div>
+<div class="head-chip" id="dateChip"></div></div>
+<div class="cards">
+  <div class="card"><div class="icon">💰</div><div class="label">Today's Sale</div><div class="value" id="todaySales">-</div><svg class="spark" width="72" height="26" viewBox="0 0 72 26"><polyline points="0,20 12,14 24,17 36,9 48,12 60,5 72,8" fill="none" stroke="#a78bfa" stroke-width="2.5"/></svg></div>
+  <div class="card"><div class="icon">🗓️</div><div class="label">This Month Sale</div><div class="value" id="monthSales">-</div><svg class="spark" width="72" height="26" viewBox="0 0 72 26"><polyline points="0,22 12,16 24,18 36,11 48,13 60,6 72,3" fill="none" stroke="#22c55e" stroke-width="2.5"/></svg></div>
+  <div class="card"><div class="icon">📦</div><div class="label">Total Products</div><div class="value" id="totalProducts">-</div><svg class="spark" width="72" height="26" viewBox="0 0 72 26"><polyline points="0,18 12,12 24,15 36,8 48,11 60,6 72,9" fill="none" stroke="#38bdf8" stroke-width="2.5"/></svg></div>
+  <div class="card amber"><div class="icon">⚠️</div><div class="label">Low Stock Items</div><div class="value" id="lowStockCount">-</div><svg class="spark" width="72" height="26" viewBox="0 0 72 26"><polyline points="0,8 12,14 24,10 36,17 48,13 60,20 72,16" fill="none" stroke="#fb923c" stroke-width="2.5"/></svg></div>
+  <div class="card warn"><div class="icon">📒</div><div class="label">Total Credit Due</div><div class="value" id="totalDue">-</div><svg class="spark" width="72" height="26" viewBox="0 0 72 26"><polyline points="0,20 12,15 24,18 36,10 48,14 60,7 72,10" fill="none" stroke="#f472b6" stroke-width="2.5"/></svg></div>
+</div>
+
+<div class="two-col" style="margin-top:18px">
+  <div class="panel">
+    <h2>📊 Sales Overview — Last 7 Days</h2>
+    <canvas id="salesChart" width="640" height="280" style="width:100%;height:auto"></canvas>
+  </div>
+  <div class="panel">
+    <h2>🍩 Stock by Category</h2>
+    <div class="donut-wrap"><div class="donut" id="catDonut">
+      <div class="donut-center"><div class="big" id="donutTotal">-</div><div class="small">Total Units</div></div></div>
+      <div class="legend" id="catLegend"></div></div>
+  </div>
+</div>
+
+<div class="two-col eq">
+  <div>
+    <h2>⚠️ Low Stock Alert</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Product</th><th>Category</th><th>Stock</th><th>Status</th></tr></thead>
+      <tbody id="lowStockBody"></tbody></table></div>
+  </div>
+  <div>
+    <h2>🏆 Top Moving Products</h2>
+    <div class="table-wrap"><div id="topProducts"></div></div>
+  </div>
+</div>
+
+<div>
+    <h2>🧾 Recent Bills</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Bill No</th><th>Customer</th><th>Total</th><th>Due</th><th></th></tr></thead>
+      <tbody id="billsBody"></tbody></table></div>
+</div>
+
+</main>
+</div>
+<script src="/js/common.js"></script>
+<script>
+
+loadHeader().then(me => {
+  const h = new Date().getHours();
+  document.getElementById("greeting").textContent =
+    (h < 12 ? "Good morning, " : h < 17 ? "Good afternoon, " : "Good evening, ") + me.name.split(" ")[0];
+  document.getElementById("dateChip").textContent =
+    new Date().toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+  loadDashboard();
+}).catch(e => toast(e.message, "error"));
+async function loadDashboard() {
+  const d = await api("/api/dashboard");
+  document.getElementById("todaySales").textContent = money(d.todaySales);
+  document.getElementById("monthSales").textContent = money(d.monthSales);
+  document.getElementById("totalProducts").textContent = d.totalProducts;
+  document.getElementById("lowStockCount").textContent = d.lowStockCount;
+  document.getElementById("totalDue").textContent = money(d.totalDue);
+  drawChart(d.salesLast7Days);
+  const products = await api("/api/products").catch(() => []);
+  drawDonut(products);
+  const byName = Object.fromEntries(products.map(p => [p.name, p]));
+  document.getElementById("topProducts").innerHTML = d.topProducts.length
+    ? `<table><thead><tr><th>#</th><th>Product</th><th>Sold</th><th>Revenue</th></tr></thead><tbody>` +
+      d.topProducts.map((p, i) => `<tr><td><span class="rank">${i + 1}</span></td>
+        <td><div class="cell-main">${productPhotoHtml(byName[p.name] || { name: p.name }, "mini")}
+        <span class="name">${escapeHtml(p.name)}</span></div></td><td>${p.quantitySold}</td>
+        <td><strong>${money(p.revenue)}</strong></td></tr>`).join("") + `</tbody></table>`
+    : emptyHtml("🏆", "No sales yet. Create the first bill!");
+  document.getElementById("lowStockBody").innerHTML = d.lowStockProducts.length
+    ? d.lowStockProducts.map(p => `<tr><td><div class="cell-main">${productPhotoHtml(p, "mini")}
+        <div><div class="name">${escapeHtml(p.name)}</div><div class="sub2 sku">${escapeHtml(p.sku || "")}</div></div></div></td>
+        <td><span class="badge cat">${escapeHtml(p.category)}</span></td>
+        <td><strong>${p.stockQuantity}</strong> left</td><td>${stockBadge(p)}</td></tr>`).join("")
+    : `<tr><td colspan="4">${emptyHtml("✅", "No low-stock products. All good!")}</td></tr>`;
+  document.getElementById("billsBody").innerHTML = d.lastBills.length
+    ? d.lastBills.map(b => `<tr><td>${b.billNumber}</td><td>${escapeHtml(b.customerName)}</td>
+        <td>${money(b.totalAmount)}</td>
+        <td>${Number(b.dueAmount) > 0 ? `<span class="badge due">${money(b.dueAmount)}</span>` : money(0)}</td>
+        <td><a href="/invoice.html?id=${b.id}">View</a></td></tr>`).join("")
+    : `<tr><td colspan="5">${emptyHtml("🧾", "No bills yet.")}</td></tr>`;
+}
+
+/** Colorful gradient bar chart (premium dark glass) — no library needed. */
+function drawChart(days) {
+  const canvas = document.getElementById("salesChart");
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width, H = canvas.height, pad = 42, base = H - 38, top = 34;
+  const max = Math.max(...days.map(d => Number(d.amount)), 100);
+  const colors = [["#c084fc","#7c3aed"],["#38bdf8","#2563eb"],["#2dd4bf","#0d9488"],
+                  ["#a3e635","#65a30d"],["#facc15","#f59e0b"],["#fb923c","#ea580c"],["#f472b6","#db2777"]];
+  const slot = (W - pad * 2) / days.length, bw = Math.min(52, slot * 0.58);
+  ctx.clearRect(0, 0, W, H);
+  ctx.strokeStyle = "rgba(167,139,250,.16)"; ctx.lineWidth = 1;
+  for (let g = 0; g <= 4; g++) {
+    const y = top + (base - top) * g / 4;
+    ctx.beginPath(); ctx.moveTo(pad, y); ctx.lineTo(W - pad, y); ctx.stroke();
+  }
+  ctx.textAlign = "center";
+  days.forEach((d, i) => {
+    const v = Number(d.amount), h = Math.max(8, (base - top) * v / max);
+    const x = pad + slot * i + (slot - bw) / 2, y = base - h;
+    const grad = ctx.createLinearGradient(0, y, 0, base);
+    grad.addColorStop(0, colors[i % colors.length][0]);
+    grad.addColorStop(1, colors[i % colors.length][1]);
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x, y, bw, h, [12, 12, 4, 4]); else ctx.rect(x, y, bw, h);
+    ctx.fillStyle = grad; ctx.fill();
+    ctx.fillStyle = "#f3f1ff"; ctx.font = "bold 12px Arial";
+    ctx.fillText(money(v), x + bw / 2, y - 9);
+    ctx.fillStyle = "#a79fd0"; ctx.font = "13px Arial";
+    ctx.fillText(d.label, x + bw / 2, base + 22);
+  });
+}
+
+/** Stock-by-category donut, computed from the products list. */
+function drawDonut(products) {
+  const colors = ["#8b5cf6", "#ec4899", "#f97316", "#22c55e", "#38bdf8", "#eab308", "#f43f5e"];
+  const byCat = {};
+  products.forEach(p => { const c = p.category || "General"; byCat[c] = (byCat[c] || 0) + p.stockQuantity; });
+  const entries = Object.entries(byCat).sort((a, b) => b[1] - a[1]);
+  const total = entries.reduce((s, [, v]) => s + v, 0);
+  document.getElementById("donutTotal").textContent = total.toLocaleString("en-IN");
+  let acc = 0;
+  const stops = entries.map(([, v], i) => {
+    const from = total ? acc / total * 360 : 0; acc += v;
+    const to = total ? acc / total * 360 : 0;
+    return `${colors[i % colors.length]} ${from}deg ${to}deg`;
+  });
+  document.getElementById("catDonut").style.background =
+    stops.length ? `conic-gradient(${stops.join(",")})` : "rgba(167,139,250,.25)";
+  document.getElementById("catLegend").innerHTML = entries.length ? entries.map(([c, v], i) =>
+    `<div class="li"><span class="dot" style="background:${colors[i % colors.length]}"></span>
+     ${escapeHtml(c)}<span class="pct">${total ? Math.round(v / total * 100) : 0}%</span></div>`).join("")
+    : `<div class="muted">No products yet.</div>`;
+}
+
+</script>
+</body>
+</html>
