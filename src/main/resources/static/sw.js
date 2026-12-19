@@ -1,5 +1,5 @@
 // StockPilot service worker: app shell cached, live data always from network.
-const CACHE = "stockpilot-shell-v10";
+const CACHE = "stockpilot-shell-v11";
 const SHELL = [
   "/", "/index.html", "/offline.html", "/dashboard.html", "/billing.html",
   "/products.html", "/customers.html", "/credit.html", "/report.html",

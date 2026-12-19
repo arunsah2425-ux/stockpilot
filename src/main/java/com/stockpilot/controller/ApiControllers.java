@@ -192,6 +192,33 @@ public final class ApiControllers {
             return ResponseEntity.status(HttpStatus.CREATED).body(UserResponse.of(saved));
         }
 
+        /**
+         * Delete a Staff account — Owner only (see SecurityConfig).
+         * Safety: Owner accounts and the Demo account can never be deleted
+         * from here, and nobody can delete their own account.
+         */
+        @DeleteMapping("/{id}")
+        ResponseEntity<Map<String, Boolean>> deleteStaff(@PathVariable Long id,
+                                                         Authentication auth) {
+            AppUser target = users.findById(id)
+                    .orElseThrow(() -> new ApiException("Account not found"));
+            if (target.getEmail().equalsIgnoreCase(auth.getName())) {
+                throw new ApiException("You cannot delete your own account");
+            }
+            if (target.getRole() == AppUser.Role.OWNER) {
+                throw new ApiException("Owner account cannot be deleted");
+            }
+            if (target.getRole() == AppUser.Role.DEMO) {
+                throw new ApiException("Demo account cannot be deleted");
+            }
+            // Clean up the Staff profile photo from the database too.
+            deleteStoredPhoto(images, target.getPhotoUrl());
+            deleteUploadedFile(target.getPhotoUrl(), "/uploads/profiles/",
+                    com.stockpilot.config.WebConfig.PROFILE_UPLOAD_DIR);
+            users.delete(target);
+            return ResponseEntity.ok(Map.of("ok", true));
+        }
+
         private AppUser currentUser(Authentication auth) {
             return users.findByEmail(auth.getName())
                     .orElseThrow(() -> new ApiException("User not found"));

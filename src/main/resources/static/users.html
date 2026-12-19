@@ -66,7 +66,7 @@
   </form>
 
   <div class="table-wrap"><table>
-  <thead><tr><th>Name</th><th>Email</th><th>Role</th></tr></thead>
+  <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Action</th></tr></thead>
   <tbody id="usersBody"></tbody></table></div>
 </div>
 
@@ -83,7 +83,7 @@ loadHeader().then(me => {
 }).catch(e => toast(e.message, "error"));
 
 async function loadUsers() {
-  $("usersBody").innerHTML = `<tr><td colspan="3">${loadingHtml("Loading accounts...")}</td></tr>`;
+  $("usersBody").innerHTML = `<tr><td colspan="4">${loadingHtml("Loading accounts...")}</td></tr>`;
   try {
     const users = await api("/api/users");
     $("usersBody").innerHTML = users.length ? users.map(u => `<tr>
@@ -91,8 +91,20 @@ async function loadUsers() {
         <div><div class="name">${escapeHtml(u.name)}</div></div></div></td>
       <td>${escapeHtml(u.email)}</td>
       <td><span class="badge ${u.role === "OWNER" ? "role-owner" : (u.role === "DEMO" ? "role-demo" : "role-staff")}">${escapeHtml(u.role)}</span></td>
+      <td>${u.role === "STAFF"
+        ? `<button class="danger small" onclick="deleteStaff(${u.id})">🗑️ Delete</button>`
+        : `<span class="muted">—</span>`}</td>
     </tr>`).join("")
-    : `<tr><td colspan="3">${emptyHtml("👤", "No accounts yet.")}</td></tr>`;
+    : `<tr><td colspan="4">${emptyHtml("👤", "No accounts yet.")}</td></tr>`;
+  } catch (err) { toast(err.message, "error"); }
+}
+
+async function deleteStaff(id) {
+  if (!confirm("Delete this account?")) return;
+  try {
+    await api("/api/users/" + id, { method: "DELETE" });
+    toast("Staff account deleted ✅");
+    loadUsers();
   } catch (err) { toast(err.message, "error"); }
 }
 
