@@ -1,11 +1,12 @@
 // StockPilot service worker: app shell cached, live data always from network.
-const CACHE = "stockpilot-shell-v4";
+const CACHE = "stockpilot-shell-v10";
 const SHELL = [
   "/", "/index.html", "/offline.html", "/dashboard.html", "/billing.html",
   "/products.html", "/customers.html", "/credit.html", "/report.html",
   "/invoice.html", "/users.html", "/database.html", "/css/style.css", "/js/common.js",
   "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png",
-  "/icons/apple-touch-icon.png"
+  "/icons/apple-touch-icon.png", "/icons/favicon-32.png",
+  "/icons/favicon-16.png", "/icons/icon-maskable-512.png"
 ];
 
 self.addEventListener("install", (event) => {

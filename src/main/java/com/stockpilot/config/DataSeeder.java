@@ -11,11 +11,17 @@ import com.stockpilot.repository.ProductRepository;
 import com.stockpilot.repository.SaleRepository;
 import com.stockpilot.repository.UserRepository;
 import com.stockpilot.service.BillingService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
+import javax.sql.DataSource;
 import java.math.BigDecimal;
+import java.sql.Connection;
+import java.sql.ResultSet;
+import java.sql.Statement;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -33,21 +39,26 @@ import java.util.List;
 @Component
 public class DataSeeder implements CommandLineRunner {
 
+    private static final Logger log = LoggerFactory.getLogger(DataSeeder.class);
+
     private final UserRepository users;
     private final ProductRepository products;
     private final CustomerRepository customers;
     private final SaleRepository sales;
     private final BillingService billing;
     private final PasswordEncoder encoder;
+    private final DataSource dataSource;
 
     public DataSeeder(UserRepository users, ProductRepository products, CustomerRepository customers,
-                      SaleRepository sales, BillingService billing, PasswordEncoder encoder) {
+                      SaleRepository sales, BillingService billing, PasswordEncoder encoder,
+                      DataSource dataSource) {
         this.users = users;
         this.products = products;
         this.customers = customers;
         this.sales = sales;
         this.billing = billing;
         this.encoder = encoder;
+        this.dataSource = dataSource;
     }
 
     // Owner accounts chosen by the shop owner (BCrypt hashes only).
@@ -60,6 +71,7 @@ public class DataSeeder implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
+        ensureRoleColumnAcceptsAllRoles();
         if (users.count() > 0) {
             migrateOwners();
             return; // demo data already seeded
@@ -116,24 +128,75 @@ public class DataSeeder implements CommandLineRunner {
                 Sale.PaymentType.PARTIAL, bd("400")));
     }
 
-    /** Idempotent: safe on every startup, never resets a changed password. */
-    private void migrateOwners() {
-        if (users.findByEmail(OWNER_EMAIL).isEmpty()) {
-            users.findByEmail(OLD_OWNER_EMAIL).ifPresent(oldOwner -> {
-                oldOwner.setName("Arun");
-                oldOwner.setEmail(OWNER_EMAIL);
-                oldOwner.setPassword(OWNER_PASSWORD_HASH);
-                users.save(oldOwner);
-            });
+    /**
+     * Old databases were created when Role had only OWNER/STAFF, so MySQL
+     * made users.role an ENUM('OWNER','STAFF'). Inserting the new DEMO role
+     * then fails with "Data truncated for column 'role'" and the app cannot
+     * start (502). Convert the column to VARCHAR once; harmless afterwards.
+     * Never throws: a failure here must not stop the app from starting.
+     */
+    private void ensureRoleColumnAcceptsAllRoles() {
+        try (Connection con = dataSource.getConnection();
+             Statement st = con.createStatement()) {
+            String db = con.getMetaData().getDatabaseProductName();
+            if (db != null && (db.toLowerCase().contains("mysql")
+                    || db.toLowerCase().contains("maria"))) {
+                String type = null;
+                try (ResultSet rs = st.executeQuery(
+                        "SELECT DATA_TYPE FROM INFORMATION_SCHEMA.COLUMNS "
+                        + "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' "
+                        + "AND COLUMN_NAME = 'role'")) {
+                    if (rs.next()) type = rs.getString(1);
+                }
+                if ("enum".equalsIgnoreCase(type)) {
+                    st.execute("ALTER TABLE users MODIFY role VARCHAR(20) NOT NULL");
+                    log.info("users.role converted from ENUM to VARCHAR(20)");
+                }
+            } else {
+                // H2 (dev/test): same conversion, H2 syntax. Fresh tables are
+                // already varchar, so this is a no-op safeguard.
+                try {
+                    st.execute("ALTER TABLE users ALTER COLUMN role VARCHAR(20)");
+                } catch (Exception ignored) {
+                    // column already fine
+                }
+            }
+        } catch (Exception e) {
+            log.warn("Could not check/alter users.role column: {}", e.getMessage());
         }
-        if (users.findByEmail(SECOND_OWNER_EMAIL).isEmpty()) {
-            users.save(new AppUser("Maniraj", SECOND_OWNER_EMAIL,
-                    SECOND_OWNER_PASSWORD_HASH, AppUser.Role.OWNER));
+    }
+
+    /** Idempotent: safe on every startup, never resets a changed password.
+     *  Each step is guarded so a seeding problem can never crash the app. */
+    private void migrateOwners() {
+        try {
+            if (users.findByEmail(OWNER_EMAIL).isEmpty()) {
+                users.findByEmail(OLD_OWNER_EMAIL).ifPresent(oldOwner -> {
+                    oldOwner.setName("Arun");
+                    oldOwner.setEmail(OWNER_EMAIL);
+                    oldOwner.setPassword(OWNER_PASSWORD_HASH);
+                    users.save(oldOwner);
+                });
+            }
+        } catch (Exception e) {
+            log.warn("Owner migration skipped: {}", e.getMessage());
+        }
+        try {
+            if (users.findByEmail(SECOND_OWNER_EMAIL).isEmpty()) {
+                users.save(new AppUser("Maniraj", SECOND_OWNER_EMAIL,
+                        SECOND_OWNER_PASSWORD_HASH, AppUser.Role.OWNER));
+            }
+        } catch (Exception e) {
+            log.warn("Second owner seed skipped: {}", e.getMessage());
         }
         // Read-only demo account anyone may use to look around.
-        if (users.findByEmail(DEMO_EMAIL).isEmpty()) {
-            users.save(new AppUser("Demo User", DEMO_EMAIL,
-                    encoder.encode("demo123"), AppUser.Role.DEMO));
+        try {
+            if (users.findByEmail(DEMO_EMAIL).isEmpty()) {
+                users.save(new AppUser("Demo User", DEMO_EMAIL,
+                        encoder.encode("demo123"), AppUser.Role.DEMO));
+            }
+        } catch (Exception e) {
+            log.warn("Demo account seed skipped: {}", e.getMessage());
         }
     }
 

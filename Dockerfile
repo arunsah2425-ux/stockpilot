@@ -12,4 +12,7 @@ COPY --from=build /app/target/stockpilot-1.0.0.jar app.jar
 # Hosting sites (Render etc.) give the port in the PORT environment variable.
 ENV PORT=8080
 EXPOSE 8080
-ENTRYPOINT ["java", "-jar", "app.jar"]
+# Render free tier has only 512 MB RAM. Without a limit the JVM can use
+# too much memory after startup and Render kills the app (502 error).
+# These limits keep StockPilot safely inside the free tier.
+ENTRYPOINT ["java", "-Xmx300m", "-XX:MaxMetaspaceSize=128m", "-XX:+UseSerialGC", "-Xss512k", "-jar", "app.jar"]

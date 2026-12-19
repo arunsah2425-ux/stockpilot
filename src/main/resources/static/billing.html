@@ -10,14 +10,17 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="StockPilot">
 <link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/icons/favicon-16.png">
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("stockpilot-theme")==="dark"?"dark":"white"}catch(e){}</script>
 <link rel="stylesheet" href="/css/style.css">
 </head>
 <body>
 <div class="layout">
 <aside class="sidebar">
-  <div class="brand"><div class="brand-mark">◆</div><div class="logo">Stock<span>Pilot</span></div></div>
+  <div class="brand"><img class="brand-logo" src="/icons/icon-192.png" alt="StockPilot logo"><div class="logo">Stock<span>Pilot</span></div></div>
   <div class="tagline">Inventory • Billing • Credit</div>
   <div class="nav-label">Main Menu</div>
   <nav>

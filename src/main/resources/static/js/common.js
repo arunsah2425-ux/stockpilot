@@ -62,9 +62,42 @@ function avatarHtml(name, photoUrl, sizeClass) {
 
 let currentMe = null;
 
+/**
+ * Creator tag (only one ever shows):
+ * Maniraj's Owner login -> "brc group 🏗️"; everyone else
+ * (Arun, Staff, Demo, login page) -> "aruverse 🌎".
+ */
+function creatorTagText(email) {
+    return String(email || "").trim().toLowerCase() === "maniraj@gmail.com"
+        ? "brc group 🏗️"
+        : "aruverse 🌎";
+}
+
+/**
+ * Show/update the single small creator tag in the top corner:
+ * inside the top bar (right end, in flow so it never covers the
+ * profile/menu), or fixed top-right on the login page.
+ * Called again by loadHeader once the top bar exists.
+ */
+function renderCreatorTag(email) {
+    const topbar = document.querySelector(".topbar");
+    const isLogin = document.querySelector(".login-wrap .panel");
+    if (!topbar && !isLogin) return; // top bar not built yet
+    let tag = document.getElementById("creatorTag");
+    if (!tag) {
+        tag = document.createElement("div");
+        tag.id = "creatorTag";
+        tag.className = "creator-tag no-print";
+    }
+    const host = topbar || document.body;
+    if (tag.parentElement !== host) host.appendChild(tag);
+    tag.textContent = creatorTagText(email);
+}
+
 /** Draw the sidebar user box + top-bar user (photo avatar, click = My Profile). */
 function renderHeaderUser(me) {
     currentMe = me;
+    renderCreatorTag(me && me.email);
     const userBox = document.getElementById("userBox");
     if (userBox) userBox.innerHTML =
         `<div class="user-row profile-click" title="My Profile" onclick="openProfileModal()">${avatarHtml(me.name, me.photoUrl, "")}
@@ -94,6 +127,7 @@ async function loadHeader() {
              <div class="top-user profile-click" title="My Profile" onclick="openProfileModal()"></div>`;
         content.prepend(bar);
         renderHeaderUser(me);
+        renderThemeToggle();
         bar.querySelector("#globalSearch").addEventListener("keydown", (e) => {
             if (e.key === "Enter" && e.target.value.trim())
                 window.location.href = "/products.html?q=" + encodeURIComponent(e.target.value.trim());
@@ -411,6 +445,57 @@ document.addEventListener("click", (e) => {
         if (typeof onModalClosed === "function") onModalClosed(e.target.id);
     }
 });
+
+
+/* ---- Dark / White theme setting ----
+   White = current golden glass look (default, unchanged).
+   Dark  = dark brown/black-gold glass version.
+   Choice is saved in localStorage and applied on every page
+   (the <head> script sets it before CSS loads, so no flash). */
+function currentTheme() {
+    return document.documentElement.dataset.theme === "dark" ? "dark" : "white";
+}
+function applyTheme(theme) {
+    document.documentElement.dataset.theme = theme === "dark" ? "dark" : "white";
+    try { localStorage.setItem("stockpilot-theme", document.documentElement.dataset.theme); }
+    catch (e) { /* private mode: theme still applies for this page */ }
+    renderThemeToggle();
+    // Sales graph labels follow the theme without a page reload.
+    if (typeof drawChart === "function" && window.__chartDays) drawChart(window.__chartDays);
+}
+function toggleTheme() {
+    applyTheme(currentTheme() === "dark" ? "white" : "dark");
+}
+/** Settings button: in the top bar on app pages, top-left corner on login. */
+function renderThemeToggle() {
+    let btn = document.getElementById("themeToggleBtn");
+    if (!btn) {
+        btn = document.createElement("button");
+        btn.id = "themeToggleBtn";
+        btn.type = "button";
+        btn.className = "theme-toggle no-print";
+        btn.title = "Settings: Dark / White theme";
+        btn.addEventListener("click", toggleTheme);
+    }
+    const dark = currentTheme() === "dark";
+    btn.textContent = dark ? "☀️ White" : "🌙 Dark";
+    btn.setAttribute("aria-label", dark ? "Switch to White theme" : "Switch to Dark theme");
+    const topbar = document.querySelector(".topbar");
+    const host = topbar || document.body;
+    if (btn.parentElement !== host) {
+        if (topbar) {
+            const tag = document.getElementById("creatorTag");
+            if (tag && tag.parentElement === topbar) topbar.insertBefore(btn, tag);
+            else topbar.appendChild(btn);
+        } else {
+            host.appendChild(btn);
+        }
+    }
+}
+renderThemeToggle();
+
+// Login page (nobody logged in yet): default aruverse tag.
+if (document.querySelector(".login-wrap .panel")) renderCreatorTag("");
 
 // ---- Installable app (PWA) ----
 let deferredInstallPrompt = null;

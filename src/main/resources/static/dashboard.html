@@ -10,14 +10,17 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="StockPilot">
 <link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/icons/favicon-16.png">
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("stockpilot-theme")==="dark"?"dark":"white"}catch(e){}</script>
 <link rel="stylesheet" href="/css/style.css">
 </head>
 <body class="dark">
 <div class="layout">
 <aside class="sidebar">
-  <div class="brand"><div class="brand-mark">◆</div><div class="logo">Stock<span>Pilot</span></div></div>
+  <div class="brand"><img class="brand-logo" src="/icons/icon-192.png" alt="StockPilot logo"><div class="logo">Stock<span>Pilot</span></div></div>
   <div class="tagline">Inventory • Billing • Credit</div>
   <div class="nav-label">Main Menu</div>
   <nav>
@@ -131,6 +134,8 @@ async function loadDashboard() {
 
 /** White/cream bars on gold glass (Arun's reference) — no library needed. */
 function drawChart(days) {
+  window.__chartDays = days;
+  const darkTheme = document.documentElement.dataset.theme === "dark";
   const canvas = document.getElementById("salesChart");
   const ctx = canvas.getContext("2d");
   const W = canvas.width, H = canvas.height, pad = 42, base = H - 38, top = 34;
@@ -154,9 +159,9 @@ function drawChart(days) {
     if (ctx.roundRect) ctx.roundRect(x, y, bw, h, [12, 12, 4, 4]); else ctx.rect(x, y, bw, h);
     ctx.fillStyle = grad; ctx.fill();
     ctx.strokeStyle = "rgba(184,134,11,.70)"; ctx.lineWidth = 1.5; ctx.stroke();
-    ctx.fillStyle = "#3a2812"; ctx.font = "bold 12px Arial";
+    ctx.fillStyle = darkTheme ? "#fff7e6" : "#3a2812"; ctx.font = "bold 12px Arial";
     ctx.fillText(money(v), x + bw / 2, y - 9);
-    ctx.fillStyle = "#7a6238"; ctx.font = "13px Arial";
+    ctx.fillStyle = darkTheme ? "#e8d5ae" : "#7a6238"; ctx.font = "13px Arial";
     ctx.fillText(d.label, x + bw / 2, base + 22);
   });
 }

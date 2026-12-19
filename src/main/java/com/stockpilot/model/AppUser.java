@@ -21,8 +21,10 @@ public class AppUser {
     @Column(nullable = false)
     private String password; // BCrypt hash
 
+    // varchar (not a MySQL ENUM) so adding a new role later never breaks
+    // existing databases. DataSeeder also alters old enum columns at startup.
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @Column(nullable = false, length = 20, columnDefinition = "varchar(20)")
     private Role role;
 
     /** Optional profile photo link (/uploads/profiles/...). Null = show letter avatar. */
