@@ -20,10 +20,15 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * Runs once on first startup (when the users table is empty) and creates
- * demo logins, Indian shop products, customers and sample bills spread
- * over the last few days, so the dashboard chart and cards look alive
- * immediately. On later runs it does nothing.
+ * First startup (users table empty): creates the two Owner accounts, the
+ * Staff demo login, Indian shop products, customers and sample bills.
+ *
+ * Later startups only run a safe, idempotent owner migration:
+ *  - if the old default owner (owner@stockpilot.local) still exists and
+ *    the new owner email does not, that row becomes the new owner;
+ *  - the second owner is created only if missing.
+ * Passwords changed later from the UI are never reset by this class.
+ * Owner passwords are stored here only as BCrypt hashes, never plain text.
  */
 @Component
 public class DataSeeder implements CommandLineRunner {
@@ -45,14 +50,29 @@ public class DataSeeder implements CommandLineRunner {
         this.encoder = encoder;
     }
 
+    // Owner accounts chosen by the shop owner (BCrypt hashes only).
+    static final String OWNER_EMAIL = "arun@gmail.com";
+    static final String OWNER_PASSWORD_HASH = "$2a$10$9ksbtFUFTobX1mF4/YLrJewwN5Knb3cZCYoadoNuiyEepQAQWWM5O";
+    static final String SECOND_OWNER_EMAIL = "maniraj@gmail.com";
+    static final String SECOND_OWNER_PASSWORD_HASH = "$2a$10$v1thhMcw0rrHoR.SGIKLrOP5qxEvqVX5yVboG3aZLSoMPFfoe4u2C";
+    private static final String OLD_OWNER_EMAIL = "owner@stockpilot.local";
+    static final String DEMO_EMAIL = "demo@stockpilot.local";
+
     @Override
     public void run(String... args) {
-        if (users.count() > 0) return; // already seeded
+        if (users.count() > 0) {
+            migrateOwners();
+            return; // demo data already seeded
+        }
 
-        users.save(new AppUser("Shop Owner", "owner@stockpilot.local",
-                encoder.encode("owner123"), AppUser.Role.OWNER));
+        users.save(new AppUser("Arun", OWNER_EMAIL,
+                OWNER_PASSWORD_HASH, AppUser.Role.OWNER));
+        users.save(new AppUser("Maniraj", SECOND_OWNER_EMAIL,
+                SECOND_OWNER_PASSWORD_HASH, AppUser.Role.OWNER));
         users.save(new AppUser("Shop Staff", "staff@stockpilot.local",
                 encoder.encode("staff123"), AppUser.Role.STAFF));
+        users.save(new AppUser("Demo User", DEMO_EMAIL,
+                encoder.encode("demo123"), AppUser.Role.DEMO));
 
         Product rice = save("GR-001", "Basmati Rice 5kg", "Grocery", "420", "499", 40, 10);
         Product atta = save("GR-002", "Atta 10kg", "Grocery", "380", "450", 25, 8);
@@ -94,6 +114,27 @@ public class DataSeeder implements CommandLineRunner {
         billing.createBill(new BillRequest(rahul.getId(),
                 List.of(item(atta, 1), item(shampoo, 1), item(biscuits, 4)),
                 Sale.PaymentType.PARTIAL, bd("400")));
+    }
+
+    /** Idempotent: safe on every startup, never resets a changed password. */
+    private void migrateOwners() {
+        if (users.findByEmail(OWNER_EMAIL).isEmpty()) {
+            users.findByEmail(OLD_OWNER_EMAIL).ifPresent(oldOwner -> {
+                oldOwner.setName("Arun");
+                oldOwner.setEmail(OWNER_EMAIL);
+                oldOwner.setPassword(OWNER_PASSWORD_HASH);
+                users.save(oldOwner);
+            });
+        }
+        if (users.findByEmail(SECOND_OWNER_EMAIL).isEmpty()) {
+            users.save(new AppUser("Maniraj", SECOND_OWNER_EMAIL,
+                    SECOND_OWNER_PASSWORD_HASH, AppUser.Role.OWNER));
+        }
+        // Read-only demo account anyone may use to look around.
+        if (users.findByEmail(DEMO_EMAIL).isEmpty()) {
+            users.save(new AppUser("Demo User", DEMO_EMAIL,
+                    encoder.encode("demo123"), AppUser.Role.DEMO));
+        }
     }
 
     private Product save(String sku, String name, String category, String cost,

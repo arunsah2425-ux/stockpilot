@@ -76,7 +76,6 @@ in the same project — one command runs everything.
 stockpilot/
 ├── pom.xml
 ├── README.md
-├── INTERVIEW_NOTES.md
 └── src/
     ├── main/
     │   ├── java/com/stockpilot/
@@ -114,12 +113,18 @@ stockpilot/
 
 Tables are created automatically on first run, and demo data is seeded.
 
-### Demo Logins
+### Login
+
+Try the read-only demo account to look around:
 
 | Role | Email | Password |
 |---|---|---|
-| Owner | `owner@stockpilot.local` | `owner123` |
-| Staff | `staff@stockpilot.local` | `staff123` |
+| Demo (view only) | `demo@stockpilot.local` | `demo123` |
+
+Demo Mode can view everything but cannot change any data. Owner login
+is private and set by the shop owner — it is not published here. The
+Owner creates Staff accounts from the **Staff** page inside the app.
+Never share owner passwords publicly.
 
 ### Run without MySQL (quick try / tests)
 
@@ -162,7 +167,7 @@ Excel report download, WhatsApp payment reminders.
 
 ## Public link + phone app (PWA)
 StockPilot is an installable web app. After deploying on a public HTTPS
-host (see `PUBLIC_APP_GUIDE.md`), open the link on a phone and tap
+host, open the link on a phone and tap
 **Install App** / **Add to Home Screen** — it installs like a normal app
 with its own icon and full-screen window. The same public URL can later
 be wrapped as an Android APK (TWA) with PWABuilder.

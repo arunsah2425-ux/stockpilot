@@ -7,7 +7,7 @@ import jakarta.persistence.*;
 @Table(name = "users")
 public class AppUser {
 
-    public enum Role { OWNER, STAFF }
+    public enum Role { OWNER, STAFF, DEMO }
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -45,4 +45,7 @@ public class AppUser {
     public Role getRole() { return role; }
     public String getPhotoUrl() { return photoUrl; }
     public void setPhotoUrl(String photoUrl) { this.photoUrl = photoUrl; }
+    public void setName(String name) { this.name = name; }
+    public void setEmail(String email) { this.email = email; }
+    public void setPassword(String passwordHash) { this.password = passwordHash; }
 }

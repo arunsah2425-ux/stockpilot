@@ -21,11 +21,20 @@ function toast(text, type) {
     setTimeout(() => { el.classList.add("hide"); setTimeout(() => el.remove(), 320); }, 3200);
 }
 
+const DEMO_MESSAGE = "Demo Mode: Only Owner or Staff can make changes.";
+
 /** Call the Spring Boot API. Throws an Error with the server's message on failure. */
 async function api(url, options) {
+    const method = ((options && options.method) || "GET").toUpperCase();
+    // Demo account is view-only: stop writes here with a clear message
+    // (the server blocks them too, this just makes the message instant).
+    if (currentMe && currentMe.role === "DEMO" && method !== "GET")
+        throw new Error(DEMO_MESSAGE);
     const res = await fetch(url, options);
     if (res.status === 401) { window.location.href = "/"; throw new Error("Please login first"); }
     const data = await res.json().catch(() => ({}));
+    if (res.status === 403 && currentMe && currentMe.role === "DEMO")
+        throw new Error(DEMO_MESSAGE);
     if (!res.ok) throw new Error(data.error || "Something went wrong");
     return data;
 }
@@ -60,7 +69,7 @@ function renderHeaderUser(me) {
     if (userBox) userBox.innerHTML =
         `<div class="user-row profile-click" title="My Profile" onclick="openProfileModal()">${avatarHtml(me.name, me.photoUrl, "")}
          <div><div style="color:#fff;font-weight:700">${escapeHtml(me.name)}</div>
-         <div style="color:#b9b3d9;font-size:12.5px">${me.role}</div></div></div>
+         <div style="color:#e8d5ae;font-size:12.5px">${me.role}</div></div></div>
          <button class="secondary small" onclick="logout()">Logout</button>`;
     const topUser = document.querySelector(".top-user");
     if (topUser) topUser.innerHTML =
@@ -95,6 +104,13 @@ async function loadHeader() {
     });
     if (me.role !== "OWNER") {
         document.querySelectorAll(".owner-only").forEach(el => el.style.display = "none");
+    }
+    if (me.role === "DEMO" && content && !document.querySelector(".demo-banner")) {
+        const banner = document.createElement("div");
+        banner.className = "demo-banner no-print";
+        banner.textContent = "Demo Mode — view only";
+        const topbar = content.querySelector(".topbar");
+        if (topbar) topbar.after(banner); else content.prepend(banner);
     }
     return me;
 }
@@ -220,7 +236,7 @@ function escapeXml(text) {
 }
 
 /**
- * Premium local placeholder (SVG data URI): dark purple gradient, big
+ * Premium local placeholder (SVG data URI): golden brown gradient, big
  * product initial and product name. Always works, even offline, and is
  * what shows until/unless a real auto photo is found.
  */
@@ -228,9 +244,9 @@ function placeholderPhotoUrl(p) {
     const name = String((p && p.name) || "Product").trim() || "Product";
     const initial = escapeXml(name.charAt(0).toUpperCase());
     const palettes = [
-        ["#2a1065", "#7c3aed", "#22d3ee"], ["#1e1b4b", "#6d28d9", "#f472b6"],
-        ["#0f172a", "#7c3aed", "#34d399"], ["#312e81", "#9333ea", "#fbbf24"],
-        ["#1e1033", "#5b21b6", "#38bdf8"]
+        ["#5a3d1a", "#b8860b", "#f2c14e"], ["#2e1f0f", "#8a5a00", "#e0b95c"],
+        ["#4a3214", "#d4a017", "#7a9a3d"], ["#3a2812", "#b87333", "#f7d774"],
+        ["#2e1f0f", "#8a6428", "#c9a24d"]
     ];
     const [dark, mid, accent] = palettes[photoHash(name) % palettes.length];
     const words = name.split(/\s+/);

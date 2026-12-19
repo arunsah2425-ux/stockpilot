@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Database - StockPilot</title>
+<meta name="theme-color" content="#3a2812">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="StockPilot">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="stylesheet" href="/css/style.css">
+<style>
+.db-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.db-tabs button.secondary.active-tab{background:linear-gradient(135deg,#f2c14e,#b8860b);color:#2e1f0f}
+.db-tabs .count{opacity:.75;font-size:12.5px;margin-left:5px}
+.db-grid td{font-family:Consolas,monospace;font-size:13.5px;max-width:280px;overflow:hidden;text-overflow:ellipsis}
+.db-grid td.null-cell{color:#9a8256;font-style:italic}
+.db-info{color:var(--muted);font-size:14px;margin-bottom:12px}
+</style>
+</head>
+<body>
+<div class="layout">
+<aside class="sidebar">
+  <div class="brand"><div class="brand-mark">◆</div><div class="logo">Stock<span>Pilot</span></div></div>
+  <div class="tagline">Inventory • Billing • Credit</div>
+  <div class="nav-label">Main Menu</div>
+  <nav>
+    <a href="/dashboard.html">📊 Dashboard</a>
+    <a href="/billing.html">🧾 Billing / POS</a>
+    <a href="/products.html">📦 Products</a>
+    <a href="/customers.html">👥 Customers</a>
+    <a href="/credit.html">📒 Credit / Due</a>
+  </nav>
+  <div class="nav-label">Analytics</div>
+  <nav>
+    <a href="/report.html" class="owner-only">📈 Sales Report</a>
+    <a href="/users.html" class="owner-only">👤 Staff</a>
+    <a href="/database.html" class="owner-only">🗄️ Database</a>
+  </nav>
+  <div class="nav-label">Settings</div>
+  <div class="user" id="userBox"></div>
+</aside>
+
+<main class="content">
+
+<h1>Database <span class="muted" style="font-size:16px">(Owner only)</span></h1>
+<p class="subtitle">Your online database tables, view only. To change data, use the normal pages.</p>
+
+<div class="db-tabs" id="dbTabs"></div>
+<div class="db-info" id="dbInfo"></div>
+<div class="table-wrap"><table class="db-grid">
+<thead id="dbHead"></thead>
+<tbody id="dbBody"><tr><td>Loading...</td></tr></tbody></table></div>
+
+</main>
+</div>
+<script src="/js/common.js"></script>
+<script>
+
+const $ = id => document.getElementById(id);
+let activeTable = "users";
+
+loadHeader().then(loadTabs).catch(e => toast(e.message, "error"));
+
+async function loadTabs() {
+  try {
+    const tables = await api("/api/database/tables");
+    $("dbTabs").innerHTML = tables.map(t =>
+      `<button type="button" class="secondary${t.name === activeTable ? " active-tab" : ""}"
+         data-table="${t.name}">${escapeHtml(t.label)}<span class="count">${t.rowCount}</span></button>`).join("");
+    $("dbTabs").querySelectorAll("button").forEach(btn =>
+      btn.addEventListener("click", () => { activeTable = btn.dataset.table; loadTabs(); }));
+    loadTable();
+  } catch (err) { toast(err.message, "error"); }
+}
+
+async function loadTable() {
+  $("dbBody").innerHTML = `<tr><td>${loadingHtml("Loading table...")}</td></tr>`;
+  try {
+    const data = await api("/api/database/" + activeTable);
+    $("dbInfo").textContent = data.table + " — showing latest " + data.shownRows
+      + " of " + data.totalRows + " rows";
+    $("dbHead").innerHTML = "<tr>" + data.columns.map(c =>
+      `<th>${escapeHtml(c)}</th>`).join("") + "</tr>";
+    $("dbBody").innerHTML = data.rows.length ? data.rows.map(row => "<tr>" + row.map(cell =>
+      cell === null ? `<td class="null-cell">NULL</td>`
+                    : `<td title="${escapeHtml(cell)}">${escapeHtml(cell)}</td>`).join("") + "</tr>").join("")
+      : `<tr><td colspan="${data.columns.length}">${emptyHtml("🗄️", "This table is empty.")}</td></tr>`;
+  } catch (err) { toast(err.message, "error"); }
+}
+
+</script>
+</body>
+</html>

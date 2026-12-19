@@ -17,6 +17,7 @@ import org.springframework.security.web.SecurityFilterChain;
  * Authentication (who are you?) + Authorization (what may you do?).
  * - Login checks email + BCrypt-hashed password from the users table.
  * - OWNER can do everything. STAFF cannot see profit reports or delete.
+ * - DEMO is view-only: it can look around but every write is blocked.
  * - The browser keeps a session cookie after login.
  */
 @Configuration
@@ -47,10 +48,16 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                     .requestMatchers("/", "/index.html", "/offline.html", "/manifest.webmanifest", "/sw.js", "/icons/**", "/css/**", "/js/**", "/favicon.ico").permitAll()
                     .requestMatchers("/api/reports/**").hasRole("OWNER")          // profit = owner only
-                    .requestMatchers("/api/users/me/photo").authenticated()       // own profile photo: Owner + Staff
+                    .requestMatchers("/api/database/**", "/database.html").hasRole("OWNER") // raw tables = owner only
+                    .requestMatchers("/api/users/me/photo").hasAnyRole("OWNER", "STAFF") // own profile photo: Owner + Staff
                     .requestMatchers("/api/users/**").hasRole("OWNER")            // staff accounts = owner only
                     .requestMatchers(HttpMethod.DELETE, "/api/products/**").hasRole("OWNER")
                     .requestMatchers(HttpMethod.DELETE, "/api/customers/**").hasRole("OWNER")
+                    // DEMO is view-only: all writes need Owner or Staff.
+                    .requestMatchers(HttpMethod.POST, "/api/**").hasAnyRole("OWNER", "STAFF")
+                    .requestMatchers(HttpMethod.PUT, "/api/**").hasAnyRole("OWNER", "STAFF")
+                    .requestMatchers(HttpMethod.PATCH, "/api/**").hasAnyRole("OWNER", "STAFF")
+                    .requestMatchers(HttpMethod.DELETE, "/api/**").hasAnyRole("OWNER", "STAFF")
                     .requestMatchers("/api/**").authenticated()
                     .anyRequest().authenticated())
             .formLogin(form -> form
@@ -71,8 +78,15 @@ public class SecurityConfig {
                             res.sendRedirect("/");
                         }
                     })
-                    .accessDeniedHandler((req, res, e) ->
-                            writeJson(res, 403, "{\"error\":\"Only the Owner can do this\"}")));
+                    .accessDeniedHandler((req, res, e) -> {
+                            var auth = org.springframework.security.core.context.SecurityContextHolder
+                                    .getContext().getAuthentication();
+                            boolean demo = auth != null && auth.getAuthorities().stream()
+                                    .anyMatch(a -> a.getAuthority().equals("ROLE_DEMO"));
+                            writeJson(res, 403, demo
+                                    ? "{\"error\":\"Demo Mode: Only Owner or Staff can make changes.\"}"
+                                    : "{\"error\":\"Only the Owner can do this\"}");
+                    }));
         return http.build();
     }
 
